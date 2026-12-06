@@ -9,6 +9,18 @@ public sealed class ListColumn<T>(string title, float width, Func<T, string> tex
 {
     public string Title { get; } = title;
     public float Width { get; set; } = width;
+
+    /// <summary>
+    /// Whether it widens past the width it was given to fit its widest text and its heading, uncut, narrowing back
+    /// to it as they shorten: for numbers, which an ellipsis would make wrong. It's measured as the list's items or
+    /// font change, or <see cref="ListView{T}.FitColumns"/> is called.
+    /// </summary>
+    public bool FitsText { get; init; }
+
+    /// <summary>
+    /// The width it was given, the least it's fitted to.
+    /// </summary>
+    internal float GivenWidth { get; } = width;
     public Func<T, string> Text { get; } = text;
 
     /// <summary>
@@ -210,6 +222,7 @@ public sealed class ListView<T> : Element
             var current = _selected >= 0 && _selected < _items.Count ? _items[_selected] : null;
             var anchor = _anchor >= 0 && _anchor < _items.Count ? _items[_anchor] : null;
             _items = value;
+            FitColumns();
             _hovered = -1;
             _pendingSingle = -1;
             VisibleRows = 0..0;
@@ -332,7 +345,33 @@ public sealed class ListView<T> : Element
 
     public float ContentWidth => Columns.Sum(column => column.Width);
 
-    public override float2 Measure() => Size = new float2(ContentWidth, Math.Max(_items.Count, 1) * RowHeight);
+    public override float2 Measure()
+    {
+        if (!ReferenceEquals(_fittedItems, _items) || !ReferenceEquals(_fittedFont, Font))
+            FitColumns();
+        return Size = new float2(ContentWidth, Math.Max(_items.Count, 1) * RowHeight);
+    }
+
+    IReadOnlyList<T>? _fittedItems;
+    Font? _fittedFont;
+
+    /// <summary>
+    /// Widens or narrows each column that <see cref="ListColumn{T}.FitsText"/> to fit its text as it is now, as a
+    /// change to what an item shows isn't seen otherwise.
+    /// </summary>
+    public void FitColumns()
+    {
+        (_fittedItems, _fittedFont) = (_items, Font);
+        foreach (var column in Columns)
+        {
+            if (!column.FitsText)
+                continue;
+            var widest = Font.Advance(column.Title);
+            foreach (var item in _items)
+                widest = MathF.Max(widest, Font.Advance(column.Text(item)));
+            column.Width = MathF.Max(column.GivenWidth, MathF.Ceiling(widest + 2 * CellPadding));
+        }
+    }
 
     /// <summary>
     /// The space either side of each of a column's <see cref="ListColumn{T}.Badges"/>.
