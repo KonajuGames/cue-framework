@@ -12,10 +12,11 @@ public static class ScreenScale
     public static readonly IReadOnlyList<float> Choices = [1, 1.25f, 1.5f, 1.75f, 2];
 
     /// <summary>
-    /// What to call a size on the list: "150%", or for none chosen, Windows' own for the screen.
+    /// What to call a size on the list: "150%", or for none chosen, the system's own for the screen (on a Mac, always
+    /// 100%, its points being the size everything else on it is drawn at).
     /// </summary>
     public static string Name(float? scale, float windows) =>
-        scale is { } chosen ? Percent(chosen) : $"As Windows has it ({Percent(windows)})";
+        scale is { } chosen ? Percent(chosen) : $"As {(OperatingSystem.IsMacOS() ? "the Mac" : "Windows")} has it ({Percent(windows)})";
 
     static string Percent(float scale) => $"{MathF.Round(scale * 100):0}%";
 
