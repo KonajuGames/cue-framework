@@ -5,8 +5,10 @@ namespace Cue.Framework.UI;
 
 /// <summary>
 /// One glyph's metrics, in the UI's units (pixels at a <see cref="Root.Scale"/> of 1), and where it sits in the atlas.
+/// <see cref="InkMin"/> and <see cref="InkMax"/> are the corners of what it visibly covers, measured from its
+/// bitmap's top-left: the bitmap can have blank or barely touched rows and columns at its edges.
 /// </summary>
-public readonly record struct Glyph(float2 Size, float2 Bearing, float Advance, float2 UvMin, float2 UvMax);
+public readonly record struct Glyph(float2 Size, float2 Bearing, float Advance, float2 UvMin, float2 UvMax, float2 InkMin = default, float2 InkMax = default);
 
 /// <summary>
 /// A picture in the atlas: an icon or logo, drawn with <see cref="Batch.AddImage"/>. Get one from
@@ -296,6 +298,21 @@ public sealed unsafe class FontAtlas
     }
 
     /// <summary>
+    /// The pixels of a glyph's bitmap that visibly carry ink, as (min, max) corners from its top-left; a fringe of
+    /// antialiasing under half strength doesn't count, as the eye doesn't see it as the letter's edge.
+    /// </summary>
+    static (int2 Min, int2 Max) InkBounds(PendingGlyph glyph)
+    {
+        const byte VISIBLE = 128;
+        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        for (var y = 0; y < glyph.Size.Y; y++)
+            for (var x = 0; x < glyph.Size.X; x++)
+                if (glyph.Coverage[y * glyph.Size.X + x] >= VISIBLE)
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));
+        return left > right ? (int2.Zero, glyph.Size) : (new int2(left, top), new int2(right, bottom));
+    }
+
+    /// <summary>
     /// Packs every glyph and image into rows, tallest first, in the narrowest power-of-two texture that fits.
     /// </summary>
     public void Build()
@@ -362,12 +379,15 @@ public sealed unsafe class FontAtlas
                 }
                 // Rasterised at its font's scale, measured in the UI's units.
                 var scale = glyph.Font.Scale;
+                var ink = InkBounds(glyph);
                 glyph.Font.Glyphs[glyph.CodePoint] = new Glyph(
                     new float2(glyph.Size.X, glyph.Size.Y) / scale,
                     new float2(glyph.Bearing.X, glyph.Bearing.Y) / scale,
                     glyph.Advance / scale,
                     uvMin,
-                    uvMax
+                    uvMax,
+                    new float2(ink.Min.X, ink.Min.Y) / scale,
+                    new float2(ink.Max.X, ink.Max.Y) / scale
                 );
             }
             else

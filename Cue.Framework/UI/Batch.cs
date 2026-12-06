@@ -149,10 +149,44 @@ public sealed class Batch
     /// <summary>
     /// Draws <paramref name="text"/> with its top-left at <paramref name="position"/>; '\n' starts a new line.
     /// </summary>
-    public void AddText(Font font, ReadOnlySpan<char> text, float2 position, float4 color)
+    public void AddText(Font font, ReadOnlySpan<char> text, float2 position, float4 color) =>
+        AddTextAt(font, text, new float2(MathF.Round(position.X), MathF.Round(position.Y)), color);
+
+    /// <summary>
+    /// Draws one line of <paramref name="text"/> with its ink centred in a rectangle: what the glyphs visibly
+    /// cover, not their line box, which leaves room for descenders and accents that would push capitals off centre,
+    /// nor their bitmaps, which can have blank edges. It's placed to the screen's pixel rather than the UI's, so a letter in a small square doesn't sit half a UI
+    /// unit to one side on a screen that draws two pixels for each.
+    /// </summary>
+    public void AddCentredText(Font font, ReadOnlySpan<char> text, float2 position, float2 size, float4 color)
     {
-        // Whole pixels, so glyphs land on texel boundaries and stay sharp.
-        var origin = new float2(MathF.Round(position.X), MathF.Round(position.Y));
+        float penX = 0, left = float.MaxValue, right = float.MinValue, top = float.MaxValue, bottom = float.MinValue;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var glyph = font.GetGlyph(rune.Value);
+            if (glyph.Size.X > 0 && glyph.Size.Y > 0)
+            {
+                // Where AddTextAt will put it, from an origin and baseline of nought.
+                var x = Snap(penX) + Snap(glyph.Bearing.X);
+                var y = -Snap(glyph.Bearing.Y);
+                (left, right) = (MathF.Min(left, x + glyph.InkMin.X), MathF.Max(right, x + glyph.InkMax.X));
+                (top, bottom) = (MathF.Min(top, y + glyph.InkMin.Y), MathF.Max(bottom, y + glyph.InkMax.Y));
+            }
+            penX += glyph.Advance;
+        }
+        if (left > right)
+            return;
+        var originX = Snap(position.X + (size.X - (right - left)) / 2 - left);
+        var baseline = Snap(position.Y + (size.Y - (bottom - top)) / 2 - top);
+        AddTextAt(font, text, new float2(originX, baseline - font.Ascender), color);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="text"/> from <paramref name="origin"/>, which should already be on a whole screen
+    /// pixel so glyphs land on texel boundaries and stay sharp.
+    /// </summary>
+    void AddTextAt(Font font, ReadOnlySpan<char> text, float2 origin, float4 color)
+    {
         var penX = origin.X;
         // The baseline goes on a whole screen pixel once for the line and each glyph sits a whole number of pixels
         // from it, so a fractional scale can't round one glyph up and its neighbour down.

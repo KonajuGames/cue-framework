@@ -339,31 +339,6 @@ public sealed class ListView<T> : Element
     /// </summary>
     const float BADGE_GAP = 3;
 
-    /// <summary>
-    /// Draws <paramref name="text"/> with its ink centred in a square: what the glyphs actually cover, not their line
-    /// box, which leaves room for descenders and accents that would push capitals off centre.
-    /// </summary>
-    static void DrawCentred(Batch batch, Font font, string text, float2 at, float side, float4 color)
-    {
-        float penX = 0, left = float.MaxValue, right = float.MinValue, top = float.MaxValue, bottom = float.MinValue;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            var glyph = font.GetGlyph(rune.Value);
-            if (glyph.Size.X > 0 && glyph.Size.Y > 0)
-            {
-                var x = MathF.Round(penX) + glyph.Bearing.X;
-                var y = font.Ascender - glyph.Bearing.Y;
-                (left, right) = (MathF.Min(left, x), MathF.Max(right, x + glyph.Size.X));
-                (top, bottom) = (MathF.Min(top, y), MathF.Max(bottom, y + glyph.Size.Y));
-            }
-            penX += glyph.Advance;
-        }
-        if (left > right)
-            return;
-        var origin = at + new float2((side - (right - left)) / 2 - left, (side - (bottom - top)) / 2 - top);
-        batch.AddText(font, text, new float2(MathF.Round(origin.X), MathF.Round(origin.Y)), color);
-    }
-
     public override void Draw(Batch batch)
     {
         if (_items.Count == 0)
@@ -414,7 +389,7 @@ public sealed class ListView<T> : Element
                     {
                         var square = new float2(badgeX, MathF.Round(rowPosition.Y + (RowHeight - side) / 2));
                         batch.AddRect(square, new float2(side, side), badgeColor);
-                        DrawCentred(batch, column.BadgeFont ?? Font, badgeText, square, side, column.BadgeTextColor);
+                        batch.AddCentredText(column.BadgeFont ?? Font, badgeText, square, new float2(side, side), column.BadgeTextColor);
                         badgeX += side + BADGE_GAP;
                     }
                     batch.PopClip();
