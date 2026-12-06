@@ -144,6 +144,17 @@ public sealed class GlfwUiInput : IDisposable
             _ui.MouseWheel(notches);
         });
 
+    /// <summary>
+    /// Presses and lets go of <paramref name="key"/> with <paramref name="mods"/> as if typed: to the UI first, such as
+    /// a focused text box, then to <see cref="UnhandledKey"/>. A Mac's menu takes the keys it has items for before the
+    /// window sees them, so its items press them here to do what they always did.
+    /// </summary>
+    public void Press(GlfwKey key, GlfwModifier mods)
+    {
+        OnKey(_window, key, 0, GlfwKeyAction.Press, mods);
+        OnKey(_window, key, 0, GlfwKeyAction.Release, mods);
+    }
+
     void OnKey(GlfwWindow window, GlfwKey key, int scancode, GlfwKeyAction action, GlfwModifier mods) =>
         Guard(() =>
         {
