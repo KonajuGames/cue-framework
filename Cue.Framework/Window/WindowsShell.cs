@@ -8,7 +8,8 @@ namespace Cue.Framework.Window;
 /// visible error when it crashes. Elsewhere there is no WinExe distinction, so both fall back to the console. Also
 /// the Recycle Bin, for deleting files the user can get back, keeping the computer awake mid-set, and telling a
 /// read-only drive, and asking for a file to open or where to save one. On a Mac, the dialogs, the error, the Trash
-/// and keeping awake are the Mac's own (see <see cref="MacShell"/>).
+/// and keeping awake are the Mac's own (see <see cref="MacShell"/>), and on Linux the desktop's (see
+/// <see cref="LinuxShell"/>).
 /// </summary>
 public static unsafe partial class WindowsShell
 {
@@ -39,6 +40,12 @@ public static unsafe partial class WindowsShell
                 IsKeepingAwake = awake;
             return;
         }
+        if (OperatingSystem.IsLinux())
+        {
+            if (LinuxShell.KeepAwake(awake, AppName))
+                IsKeepingAwake = awake;
+            return;
+        }
         if (!OperatingSystem.IsWindows())
             return;
         if (SetThreadExecutionState(awake ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS) != 0)
@@ -51,6 +58,8 @@ public static unsafe partial class WindowsShell
     /// </summary>
     public static bool IsReadOnlyVolume(string root)
     {
+        if (OperatingSystem.IsLinux())
+            return LinuxShell.IsReadOnlyVolume(root);
         if (!OperatingSystem.IsWindows())
             return false;
         uint flags;
@@ -77,6 +86,8 @@ public static unsafe partial class WindowsShell
     {
         if (OperatingSystem.IsMacOS())
             return MacShell.MoveToTrash(path);
+        if (OperatingSystem.IsLinux())
+            return LinuxShell.MoveToTrash(path);
         if (!OperatingSystem.IsWindows())
             return "There's no Recycle Bin here";
 
@@ -152,6 +163,8 @@ public static unsafe partial class WindowsShell
     {
         if (OperatingSystem.IsMacOS())
             return MacShell.AskForFile(title, filter.Patterns, folder);
+        if (OperatingSystem.IsLinux())
+            return LinuxShell.AskForFile(title, filter, folder);
         if (!OperatingSystem.IsWindows())
             return null;
         // Each description and its patterns end in a nul, and the list in another.
@@ -203,6 +216,8 @@ public static unsafe partial class WindowsShell
             return null;
         if (OperatingSystem.IsMacOS())
             return MacShell.AskWhereToSave(title, types, fileName, folder);
+        if (OperatingSystem.IsLinux())
+            return LinuxShell.AskWhereToSave(title, types, fileName, folder);
         if (!OperatingSystem.IsWindows())
             return null;
         var filters = string.Concat(types.Select(type => $"{type.Description} ({type.Pattern})\0{type.Pattern}\0")) + "\0";
@@ -247,7 +262,7 @@ public static unsafe partial class WindowsShell
     private static partial int GetSaveFileNameW(OpenFileName* dialog);
 
     /// <summary>
-    /// Reports a fatal error: to the console, and on Windows also in a message box, since a windowed app usually
+    /// Reports a fatal error: to the console, and also in a message box (on Linux, if zenity or kdialog can show one), since a windowed app usually
     /// has no console to read it in. The box is titled with <paramref name="appName"/>, or the app's product name.
     /// </summary>
     public static void ShowFatalError(Exception exception, string? appName = null)
@@ -258,6 +273,8 @@ public static unsafe partial class WindowsShell
             MessageBoxW(nint.Zero, exception.ToString(), $"{appName ?? AppName} crashed", MB_OK | MB_ICONERROR);
         else if (OperatingSystem.IsMacOS())
             MacShell.Alert($"{appName ?? AppName} crashed", exception.ToString());
+        else if (OperatingSystem.IsLinux())
+            LinuxShell.Alert($"{appName ?? AppName} crashed", exception.ToString());
     }
 
     /// <summary>
