@@ -41,10 +41,10 @@ public sealed class TitleBar : Panel
     public Func<bool> IsMaximized { get; set; } = () => false;
 
     /// <summary>
-    /// Whether the bar has its own minimise, maximise and close buttons: yes, unless the window keeps the system's
-    /// own frame and buttons, as on a Mac.
+    /// Whether the bar has its own minimise, maximise and close buttons: only where the window has no frame of the
+    /// system's own (Windows); a Mac's window and a Linux desktop's keep theirs, with its own buttons.
     /// </summary>
-    public bool ShowWindowButtons { get; set; } = !OperatingSystem.IsMacOS();
+    public bool ShowWindowButtons { get; set; } = OperatingSystem.IsWindows();
 
     /// <summary>
     /// The app's version, just after its name in <see cref="VersionFont"/> and muted; hidden while empty.
