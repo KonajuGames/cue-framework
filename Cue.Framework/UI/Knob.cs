@@ -5,8 +5,9 @@ namespace Cue.Framework.UI;
 /// <summary>
 /// A rotary control, as on a mixer: a cap with a pointer, turning through <see cref="SWEEP_DEGREES"/> from
 /// <see cref="Min"/> at the bottom left to <see cref="Max"/> at the bottom right, with an arc in
-/// <see cref="FillColor"/> from <see cref="FillFrom"/> (the middle, for an EQ) round to the value. Drag up to turn
-/// it up and down to turn it down, wherever on it the drag starts; Shift or Ctrl turns it finely. The mouse wheel
+/// <see cref="FillColor"/> from <see cref="FillFrom"/> (the middle, for an EQ) round to the value. Drag up or right
+/// to turn it up and down or left to turn it down, wherever on it the drag starts, so it still turns where the edge
+/// of the screen stops the pointer going one way; Shift or Ctrl turns it finely. The mouse wheel
 /// nudges it, and double-clicking puts it back to <see cref="DefaultValue"/>. With focus, the arrows nudge it, Page
 /// Up/Down move a tenth, and Home/End go to the ends. <see cref="Changed"/> fires only for those, not when code sets
 /// <see cref="Value"/>, as a <see cref="Slider"/>'s does.
@@ -21,7 +22,7 @@ public sealed class Knob : Element
     public const float SWEEP_DEGREES = 270;
 
     /// <summary>
-    /// How far a drag goes from one end to the other, in pixels, and how much further with Shift or Ctrl.
+    /// How far a drag goes from one end to the other, in pixels up or right, and how much further with Shift or Ctrl.
     /// </summary>
     const float DRAG_PIXELS = 160;
 
@@ -84,7 +85,7 @@ public sealed class Knob : Element
     // Where the drag's turned it to, before clamping, so turning past an end and back picks up where it left it; and
     // where the pointer was last.
     float? _dragValue;
-    float _lastY;
+    float2 _lastPoint;
 
     public float Value
     {
@@ -165,7 +166,7 @@ public sealed class Knob : Element
             SetByUser(reset);
             return;
         }
-        (_dragValue, _lastY, _fine) = (_value, point.Y, (modifiers & (Modifiers.Shift | Modifiers.Control)) != 0);
+        (_dragValue, _lastPoint, _fine) = (_value, point, (modifiers & (Modifiers.Shift | Modifiers.Control)) != 0);
     }
 
     // Whether the drag is a fine one: Shift or Ctrl held as it started.
@@ -175,8 +176,9 @@ public sealed class Knob : Element
     {
         if (_dragValue is not { } dragged)
             return;
-        var moved = _lastY - point.Y;
-        _lastY = point.Y;
+        // Up and right both turn it up, so the two add together.
+        var moved = (_lastPoint.Y - point.Y) + (point.X - _lastPoint.X);
+        _lastPoint = point;
         var next = dragged + moved / (DRAG_PIXELS * (_fine ? FINE : 1)) * (Max - Min);
         _dragValue = Math.Clamp(next, Math.Min(Min, Max), Math.Max(Min, Max));
         SetByUser(_dragValue.Value);
