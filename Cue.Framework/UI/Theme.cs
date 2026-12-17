@@ -175,13 +175,20 @@ public static class Theme
     public static void Use(ThemeKind kind)
     {
         Kind = kind;
-        Current = kind switch
+        Current = PaletteOf(kind);
+    }
+
+    /// <summary>
+    /// <paramref name="kind"/>'s colours, without making it the look: for what's drawn apart from the UI, such as a
+    /// splash screen before it's chosen.
+    /// </summary>
+    public static ThemePalette PaletteOf(ThemeKind kind) =>
+        kind switch
         {
             ThemeKind.Light => Light,
             ThemeKind.HighContrast => HighContrast,
             _ => Dark,
         };
-    }
 
     /// <summary>
     /// What each look's called, for choosing one.
