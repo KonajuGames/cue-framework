@@ -23,8 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- GLSL is compiled to SPIR-V at startup, so the UI's shaders ship next to the app's executable, beside the
-         app's own in its Shaders folder. -->
+    <!-- The UI's shaders ship next to the app's executable, beside the app's own in its Shaders folder: each GLSL
+         file with its SPIR-V compiled ahead of time (ui.vert.spv), which is what's loaded; see ShaderLoader. -->
     <None Include="Shaders\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
